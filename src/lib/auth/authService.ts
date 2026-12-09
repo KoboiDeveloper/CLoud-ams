@@ -38,7 +38,7 @@ const AuthService = {
   },
   forgotPassword: async (
     nik: string,
-    from?: 'workspace',
+    from?: 'workspace' | 'first',
   ): Promise<CommonResponse<string>> => {
     const { data } = await axiosInstance.post(`${baseURL}/forgot-password`, {
       nik,

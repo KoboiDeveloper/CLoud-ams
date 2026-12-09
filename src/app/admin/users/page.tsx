@@ -47,6 +47,7 @@ type AdminUser = {
   email?: string | null;
   roleId: string;
   statusActive?: boolean;
+  emailVerified?: boolean;
   photo?: string | null;
   departement?: string | null;
   quota?: { limitBytes: string; usedBytes: string } | null;
@@ -295,6 +296,7 @@ export default function AdminUsersPage() {
                     <Th icon={EnvelopeSimple}>Email</Th>
                     <Th icon={ShieldCheck}>Role</Th>
                     <Th icon={Pulse}>Status</Th>
+                    <Th icon={EnvelopeSimple}>Aktivasi</Th>
                     <Th icon={HardDrives}>Storage</Th>
                     <Th>Action</Th>
                   </tr>
@@ -422,6 +424,17 @@ export default function AdminUsersPage() {
                               ))}
                             </DropdownMenuContent>
                           </DropdownMenu>
+                        </td>
+                        <td className="px-3 py-3">
+                          {u.emailVerified ? (
+                            <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                              Aktif
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                              Belum verifikasi
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-3">
                           <button

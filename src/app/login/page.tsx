@@ -53,7 +53,13 @@ export default function LoginPage() {
                   <p className="text-xs text-destructive">{errors.password}</p>
                 )}
               </div>
-              <div className="flex justify-end">
+              <div className="flex justify-between gap-3">
+                <Link
+                  href="/forgot-password?first=1"
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  Aktivasi akun
+                </Link>
                 <Link
                   href="/forgot-password"
                   className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"

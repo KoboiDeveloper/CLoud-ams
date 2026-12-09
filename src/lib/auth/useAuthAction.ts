@@ -1,17 +1,28 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import AuthService from '@/lib/auth/authService';
 import { LoginPayload } from '@/lib/auth/authTypes';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 
+function isAuthPublicPath(pathname: string) {
+  return (
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/s/')
+  );
+}
+
 export function useAuthActions() {
   const router = useRouter();
+  const pathname = usePathname() || '/';
   const qc = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
   const clearUser = useAuthStore((s) => s.clearUser);
+  const onPublicPath = isAuthPublicPath(pathname);
 
   const userInfo = useQuery({
     queryKey: ['user-info'],
@@ -21,17 +32,23 @@ export function useAuthActions() {
       setUser(res.data);
       return res.data;
     },
+    enabled: !onPublicPath,
     retry: false,
   });
 
   const login = useMutation({
     mutationFn: async (payload: LoginPayload & { callbackUrl?: string }) => {
-      const res = await AuthService.login({ nik: payload.nik, password: payload.password });
-      if (res.statusCode !== 200) throw new Error(res.message || 'Login failed');
-      return {
-        callbackUrl: payload.callbackUrl || '/drive',
-        mustChangePassword: !!res.data?.mustChangePassword,
-      };
+      try {
+        const res = await AuthService.login({ nik: payload.nik, password: payload.password });
+        if (res.statusCode !== 200) throw new Error(res.message || 'Login failed');
+        return {
+          callbackUrl: payload.callbackUrl || '/drive',
+          mustChangePassword: !!res.data?.mustChangePassword,
+        };
+      } catch (err) {
+        const ax = err as { response?: { data?: { message?: string } }; message?: string };
+        throw new Error(ax.response?.data?.message || ax.message || 'Login failed');
+      }
     },
     onSuccess: async ({ callbackUrl, mustChangePassword }) => {
       await qc.invalidateQueries({ queryKey: ['user-info'] });
@@ -43,7 +60,15 @@ export function useAuthActions() {
       toast.success('Login berhasil');
       router.push(callbackUrl);
     },
-    onError: (err: Error) => toast.error(err.message || 'Login gagal'),
+    onError: (err: Error, variables) => {
+      const msg = err.message || '';
+      if (msg.includes('EMAIL_NOT_VERIFIED')) {
+        toast.message('Verifikasi email untuk aktivasi akun Cloud');
+        router.push(`/forgot-password?first=1&nik=${encodeURIComponent(variables.nik)}`);
+        return;
+      }
+      toast.error(msg || 'Login gagal');
+    },
   });
 
   const changePassword = useMutation({

@@ -73,6 +73,8 @@ function ForgotPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromWorkspace = searchParams.get('from') === 'workspace';
+  const firstLogin = searchParams.get('first') === '1';
+  const mailFrom = firstLogin ? 'first' : fromWorkspace ? 'workspace' : undefined;
   const initialNik = searchParams.get('nik')?.slice(0, 8) || '';
   const otpFromLink = useMemo(
     () => decodeOtpFromLink(searchParams.get('verifylink')),
@@ -88,20 +90,28 @@ function ForgotPasswordForm() {
 
   const title =
     step === 'nik'
-      ? 'Lupa Password'
+      ? firstLogin
+        ? 'Aktivasi Akun'
+        : 'Lupa Password'
       : step === 'otp'
         ? 'Verifikasi OTP'
         : step === 'password'
-          ? 'Password Baru'
+          ? firstLogin
+            ? 'Buat Password Cloud'
+            : 'Password Baru'
           : 'Berhasil';
 
   const subtitle =
     step === 'nik'
-      ? 'Masukkan NIK. OTP akan dikirim ke email terdaftar.'
+      ? firstLogin
+        ? 'Login pertama: verifikasi email terdaftar, lalu buat password Cloud.'
+        : 'Masukkan NIK. OTP akan dikirim ke email terdaftar.'
       : step === 'otp'
         ? `Masukkan kode 6 digit yang dikirim ke email${nik ? ` untuk NIK ${nik}` : ''}.`
         : step === 'password'
-          ? 'OTP terverifikasi. Buat password baru Anda.'
+          ? firstLogin
+            ? 'Email terverifikasi. Buat password Cloud Anda.'
+            : 'OTP terverifikasi. Buat password baru Anda.'
           : 'Password berhasil diubah. Pilih langkah berikutnya.';
 
   const goWorkspace = () => {
@@ -194,6 +204,11 @@ function ForgotPasswordForm() {
               Dari Workspace — setelah selesai bisa kembali ke connector
             </p>
           )}
+          {firstLogin && !fromWorkspace && step !== 'done' && (
+            <p className="mt-2 rounded-lg bg-sky-500/10 px-2 py-1 text-xs text-sky-700 dark:text-sky-300">
+              Login pertama Cloud — verifikasi email, lalu buat password baru
+            </p>
+          )}
         </div>
 
         {step !== 'done' && <StepDots step={step} />}
@@ -205,10 +220,7 @@ function ForgotPasswordForm() {
             enableReinitialize
             onSubmit={async (values, { setSubmitting }) => {
               try {
-                const res = await AuthService.forgotPassword(
-                  values.nik,
-                  fromWorkspace ? 'workspace' : undefined,
-                );
+                const res = await AuthService.forgotPassword(values.nik, mailFrom);
                 if (res.statusCode !== 200) throw new Error(res.message);
                 setNik(values.nik);
                 toast.success('OTP terkirim ke email');
@@ -291,10 +303,7 @@ function ForgotPasswordForm() {
                   onClick={async () => {
                     if (!nik) return;
                     try {
-                      const res = await AuthService.forgotPassword(
-                        nik,
-                        fromWorkspace ? 'workspace' : undefined,
-                      );
+                      const res = await AuthService.forgotPassword(nik, mailFrom);
                       if (res.statusCode !== 200) throw new Error(res.message);
                       toast.success('OTP baru dikirim');
                     } catch (err) {
@@ -326,14 +335,23 @@ function ForgotPasswordForm() {
                   otp,
                   newPassword: values.newPassword,
                   issueHandoff: fromWorkspace,
+                  autoLogin: firstLogin && !fromWorkspace,
                 });
                 if (res.statusCode !== 200) throw new Error(res.message);
                 setNewPassword(values.newPassword);
                 setHandoffToken(res.data?.handoffToken);
-                toast.success(res.data?.message || res.message || 'Password berhasil diubah');
+                toast.success(
+                  res.data?.message ||
+                    res.message ||
+                    (firstLogin ? 'Akun Cloud diaktivasi' : 'Password berhasil diubah'),
+                );
 
                 if (fromWorkspace) {
                   setStep('done');
+                  return;
+                }
+                if (firstLogin) {
+                  router.push('/drive');
                   return;
                 }
                 router.push('/login');
